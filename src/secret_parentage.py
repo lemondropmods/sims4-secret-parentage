@@ -197,6 +197,7 @@ def _patched_change_age(self, *args, **kwargs):
                     "A Family Secret",
                     "{} found an old letter... {} isn't their biological parent. Their real parent is {}.".format(self.first_name, fake_name, real.first_name),
                 )
+                start_anger(self)
     except Exception:
         pass
     return result
@@ -235,5 +236,44 @@ def give_buff(sim_id: int, buff_id: int, _connection=None):
             return
         sim_info.add_buff_from_op(buff_type)
         output("Gave {} the moodlet {}.".format(sim_info.first_name, buff_type.__name__))
+    except Exception as e:
+        output("Error: {}".format(e))
+
+ANGER_BUFF_ID = 306140
+ANGER_REFRESHES = 5
+_anger_alarms = {}
+
+def give_buff_by_id(sim_info, buff_id):
+    from sims4.resources import Types
+    buff_type = services.get_instance_manager(Types.BUFF).get(buff_id)
+    if buff_type is not None:
+        sim_info.add_buff_from_op(buff_type)
+
+def start_anger(sim_info):
+    import alarms
+    from date_and_time import create_time_span
+    give_buff_by_id(sim_info, ANGER_BUFF_ID)
+    state = {"left": ANGER_REFRESHES}
+
+    def _tick(handle):
+        give_buff_by_id(sim_info, ANGER_BUFF_ID)
+        state["left"] -= 1
+        if state["left"] <= 0:
+            alarms.cancel_alarm(handle)
+            _anger_alarms.pop(sim_info.sim_id, None)
+
+    handle = alarms.add_alarm(sim_info, create_time_span(hours=12), _tick, repeating=True)
+    _anger_alarms[sim_info.sim_id] = handle
+
+@sims4.commands.Command('secret.anger', command_type=sims4.commands.CommandType.Live)
+def anger_command(sim_id: int, _connection=None):
+    output = sims4.commands.CheatOutput(_connection)
+    try:
+        sim_info = services.sim_info_manager().get(sim_id)
+        if sim_info is None:
+            output("Sim not found.")
+            return
+        start_anger(sim_info)
+        output("{} is angry for the next 3 days.".format(sim_info.first_name))
     except Exception as e:
         output("Error: {}".format(e))
