@@ -5,7 +5,7 @@ from sims.genealogy_tracker import FamilyRelationshipIndex
 @sims4.commands.Command('secret.hello', command_type=sims4.commands.CommandType.Live)
 def hello(_connection=None):
     output = sims4.commands.CheatOutput(_connection)
-    output("Secret Parentage mod is working!")
+    output("Secret Parentage mod is working! (v3)")
 
 @sims4.commands.Command('secret.parents', command_type=sims4.commands.CommandType.Live)
 def parents(_connection=None):
@@ -202,3 +202,38 @@ def _patched_change_age(self, *args, **kwargs):
     return result
 
 AgingMixin.change_age = _patched_change_age
+
+@sims4.commands.Command('secret.findbuff', command_type=sims4.commands.CommandType.Live)
+def find_buff(keyword=None, _connection=None):
+    output = sims4.commands.CheatOutput(_connection)
+    output("Searching for: {}".format(keyword))
+    try:
+        from sims4.resources import Types
+        manager = services.get_instance_manager(Types.BUFF)
+        matches = []
+        for buff in manager.types.values():
+            name = buff.__name__
+            if keyword.lower() in name.lower():
+                matches.append("{}: {}".format(name, buff.guid64))
+        matches.sort()
+        out_path = os.path.join(os.path.dirname(DATA_PATH), "SecretParentage_search.txt")
+        with open(out_path, "w") as f:
+            f.write("\n".join(matches))
+        output("{} matches saved to SecretParentage_search.txt".format(len(matches)))
+    except Exception as e:
+        output("Error: {}".format(e))
+
+@sims4.commands.Command('secret.buff', command_type=sims4.commands.CommandType.Live)
+def give_buff(sim_id: int, buff_id: int, _connection=None):
+    output = sims4.commands.CheatOutput(_connection)
+    try:
+        from sims4.resources import Types
+        sim_info = services.sim_info_manager().get(sim_id)
+        buff_type = services.get_instance_manager(Types.BUFF).get(buff_id)
+        if sim_info is None or buff_type is None:
+            output("Sim or moodlet not found.")
+            return
+        sim_info.add_buff_from_op(buff_type)
+        output("Gave {} the moodlet {}.".format(sim_info.first_name, buff_type.__name__))
+    except Exception as e:
+        output("Error: {}".format(e))
