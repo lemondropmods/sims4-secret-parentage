@@ -91,15 +91,52 @@ import json, os
 
 DATA_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "SecretParentage_data.json")
 
-def load_secrets():
-    if not os.path.exists(DATA_PATH):
+MODS_DIR = os.path.dirname(DATA_PATH)
+
+def get_data_path():
+    try:
+        guid = services.get_persistence_service().get_save_slot_proto_guid()
+    except Exception:
+        guid = 0
+    return os.path.join(MODS_DIR, "SecretParentage_{}.json".format(guid))
+
+def _read_json(path):
+    if not os.path.exists(path):
         return {}
-    with open(DATA_PATH) as f:
+    with open(path) as f:
         return json.load(f)
 
+def _write_json(path, data):
+    with open(path, "w") as f:
+        json.dump(data, f, indent=2)
+
+def load_secrets():
+    return _read_json(get_data_path())
+
 def save_secrets(secrets):
-    with open(DATA_PATH, "w") as f:
-        json.dump(secrets, f, indent=2)
+    _write_json(get_data_path(), secrets)
+
+def cleanup_secrets():
+    manager = services.sim_info_manager()
+    secrets = load_secrets()
+    moved = 0
+    removed = 0
+    legacy = _read_json(DATA_PATH)
+    if legacy:
+        for child_id in list(legacy):
+            if manager.get(int(child_id)) is not None:
+                secrets[child_id] = legacy.pop(child_id)
+                moved += 1
+        if legacy:
+            _write_json(DATA_PATH, legacy)
+        else:
+            os.remove(DATA_PATH)
+    for child_id in list(secrets):
+        if manager.get(int(child_id)) is None:
+            del secrets[child_id]
+            removed += 1
+    save_secrets(secrets)
+    return moved, removed
 
 def hide_parent(child, real_parent, fake_parent, knew=False):
     if not swap_parent(child, real_parent, fake_parent):
@@ -392,3 +429,28 @@ def ask_birth_choice(baby, real, fake):
 
     dialog.add_listener(on_response)
     dialog.show_dialog()
+
+
+@sims4.commands.Command('secret.cleanup', command_type=sims4.commands.CommandType.Live)
+def cleanup_command(_connection=None):
+    output = sims4.commands.CheatOutput(_connection)
+    try:
+        moved, removed = cleanup_secrets()
+        output("Moved {} secrets into this save, removed {} orphans.".format(moved, removed))
+        output("File: {}".format(os.path.basename(get_data_path())))
+    except Exception as e:
+        output("Error: {}".format(e))
+
+from zone import Zone
+
+_original_loading_finished = Zone.on_loading_screen_animation_finished
+
+def _patched_loading_finished(self, *args, **kwargs):
+    result = _original_loading_finished(self, *args, **kwargs)
+    try:
+        cleanup_secrets()
+    except Exception:
+        pass
+    return result
+
+Zone.on_loading_screen_animation_finished = _patched_loading_finished
