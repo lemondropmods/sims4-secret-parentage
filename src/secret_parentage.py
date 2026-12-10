@@ -342,13 +342,53 @@ def _patched_initialize_sim_info(sim_info, parent_a, parent_b, *args, **kwargs):
         if found is None:
             return
         real, fake = found
-        if hide_parent(sim_info, real, fake, False):
-            show_notification(
-                sim_info,
-                "A Secret Is Born",
-                "{} will grow up believing {} is their parent. Only a few know the truth: {} is the real one.".format(sim_info.first_name, fake.first_name, real.first_name),
-            )
+        ask_birth_choice(sim_info, real, fake)
     except Exception:
         pass
 
 PregnancyTracker.initialize_sim_info = staticmethod(_patched_initialize_sim_info)
+
+
+CHOICE_SECRET = 101
+CHOICE_SECRET_KNEW = 102
+CHOICE_TRUTH = 103
+_pending_births = {}
+
+def ask_birth_choice(baby, real, fake):
+    key = (real.sim_id, fake.sim_id)
+    group = _pending_births.get(key)
+    if group is not None:
+        group["babies"].append(baby)
+        return
+    group = {"babies": [baby]}
+    _pending_births[key] = group
+
+    from sims4.localization import LocalizationHelperTuning
+    from ui.ui_dialog import UiDialog, UiDialogResponse
+
+    def raw(text):
+        return lambda **_: LocalizationHelperTuning.get_raw_text(text)
+
+    dialog = UiDialog.TunableFactory().default(
+        baby,
+        title=raw("A Secret Is Born"),
+        text=raw("{} was just born. {} is the real parent, but {} is married into the family. What happens now?".format(baby.first_name, real.first_name, fake.first_name)),
+    )
+    dialog.set_responses((
+        UiDialogResponse(dialog_response_id=CHOICE_SECRET, text=raw("Keep it secret"), sort_order=0),
+        UiDialogResponse(dialog_response_id=CHOICE_SECRET_KNEW, text=raw("Keep it secret, {} knows".format(fake.first_name)), sort_order=1),
+        UiDialogResponse(dialog_response_id=CHOICE_TRUTH, text=raw("Tell the truth"), sort_order=2),
+    ))
+
+    def on_response(d):
+        _pending_births.pop(key, None)
+        try:
+            choice = d.response
+            if choice == CHOICE_SECRET or choice == CHOICE_SECRET_KNEW:
+                for b in group["babies"]:
+                    hide_parent(b, real, fake, choice == CHOICE_SECRET_KNEW)
+        except Exception:
+            pass
+
+    dialog.add_listener(on_response)
+    dialog.show_dialog()
