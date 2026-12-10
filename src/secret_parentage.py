@@ -86,3 +86,81 @@ def swap_parent_command(child_id: int, old_id: int, new_id: int, _connection=Non
             output("{} is not a parent of {}.".format(old_parent.first_name, child.first_name))
     except Exception as e:
         output("Error: {}".format(e))
+
+import json, os
+
+DATA_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "SecretParentage_data.json")
+
+def load_secrets():
+    if not os.path.exists(DATA_PATH):
+        return {}
+    with open(DATA_PATH) as f:
+        return json.load(f)
+
+def save_secrets(secrets):
+    with open(DATA_PATH, "w") as f:
+        json.dump(secrets, f, indent=2)
+
+def hide_parent(child, real_parent, fake_parent):
+    if not swap_parent(child, real_parent, fake_parent):
+        return False
+    secrets = load_secrets()
+    secrets[str(child.sim_id)] = {"real": real_parent.sim_id, "fake": fake_parent.sim_id}
+    save_secrets(secrets)
+    return True
+
+def reveal_parent(child):
+    secrets = load_secrets()
+    entry = secrets.get(str(child.sim_id))
+    if entry is None:
+        return None
+    manager = services.sim_info_manager()
+    real_parent = manager.get(entry["real"])
+    fake_parent = manager.get(entry["fake"])
+    if real_parent is None or fake_parent is None:
+        return None
+    swap_parent(child, fake_parent, real_parent)
+    del secrets[str(child.sim_id)]
+    save_secrets(secrets)
+    return real_parent
+
+@sims4.commands.Command('secret.hide', command_type=sims4.commands.CommandType.Live)
+def hide_command(child_id: int, real_id: int, fake_id: int, _connection=None):
+    output = sims4.commands.CheatOutput(_connection)
+    try:
+        manager = services.sim_info_manager()
+        child, real, fake = manager.get(child_id), manager.get(real_id), manager.get(fake_id)
+        if child is None or real is None or fake is None:
+            output("Sim not found.")
+            return
+        if hide_parent(child, real, fake):
+            output("Secret kept: {} now believes {} is their parent.".format(child.first_name, fake.first_name))
+        else:
+            output("{} is not a parent of {}.".format(real.first_name, child.first_name))
+    except Exception as e:
+        output("Error: {}".format(e))
+
+@sims4.commands.Command('secret.reveal', command_type=sims4.commands.CommandType.Live)
+def reveal_command(child_id: int, _connection=None):
+    output = sims4.commands.CheatOutput(_connection)
+    try:
+        child = services.sim_info_manager().get(child_id)
+        if child is None:
+            output("Sim not found.")
+            return
+        real = reveal_parent(child)
+        if real is None:
+            output("No secret stored for {}.".format(child.first_name))
+        else:
+            output("Revealed: {}'s real parent is {}.".format(child.first_name, real.first_name))
+    except Exception as e:
+        output("Error: {}".format(e))
+
+@sims4.commands.Command('secret.secrets', command_type=sims4.commands.CommandType.Live)
+def secrets_command(_connection=None):
+    output = sims4.commands.CheatOutput(_connection)
+    secrets = load_secrets()
+    if not secrets:
+        output("No secrets stored.")
+    for child_id, entry in secrets.items():
+        output("Child {}: real {}, fake {}".format(child_id, entry["real"], entry["fake"]))
