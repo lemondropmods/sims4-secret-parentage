@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Secret Parentage | lemondrop mods</title>
+  <meta name="claude:search" content="A one-page website for Secret Parentage, a Sims 4 gameplay script mod. It explains the birth choice pop-up, the teen reveal and its reactions, installation steps and known limitations. Styled in a cream, lemon and rose palette with serif headings, like a mod download page.">
+  <meta name="description" content="Secret Parentage: a Sims 4 script mod. A child born from an affair grows up believing their parent's spouse is their parent, until the truth comes out when they become a teen.">
+  <meta property="og:title" content="Secret Parentage | lemondrop mods">
+  <meta property="og:description" content="A child born from an affair grows up believing their parent's spouse is their parent. The truth comes out when they become a teen.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="https://lemondropmods.github.io/assets/favicon.svg" type="image/svg+xml">
+  <style>
+    /* Tokens and fonts from the main site's style.css (lemondropmods.github.io) */
+    @font-face {
+      font-family: "Fraunces";
+      src: url("https://lemondropmods.github.io/assets/fonts/fraunces-latin-wght.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "DM Sans";
+      src: url("https://lemondropmods.github.io/assets/fonts/dm-sans-latin-wght.woff2") format("woff2");
+      font-weight: 100 1000;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    /* Strawberry Lemonade */
+    :root {
+      --cream: #fff9f1;
+      --lemon: #fbe59a;
+      --pink: #eaa4b7;
+      --rose: #b65e79;
+      --rose-dark: #9c4561;
+      --espresso: #49383e;
+      --muted: #6e5a61;
+      --line: #ecdcd5;
+      --font-head: "Fraunces", Georgia, "Times New Roman", serif;
+      --font-body: "DM Sans", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-body);
+      font-size: 1rem;
+      line-height: 1.6;
+      color: var(--espresso);
+      background: var(--cream);
+    }
+
+    h1, h2, h3 {
+      font-family: var(--font-head);
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
+    a {
+      color: var(--rose-dark);
+      text-underline-offset: 3px;
+    }
+
+    a:hover { color: var(--espresso); }
+
+    :focus-visible {
+      outline: 2px solid var(--espresso);
+      outline-offset: 3px;
+    }
+
+    .skip {
+      position: absolute;
+      left: 1rem;
+      top: -3rem;
+      z-index: 10;
+      background: var(--espresso);
+      color: var(--cream);
+      padding: 0.5rem 0.9rem;
+    }
+
+    .skip:focus { top: 1rem; }
+
+    .page {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 0 1.25rem;
+    }
+
+    /* Header */
+    .site-header {
+      text-align: center;
+      padding: 2rem 0 1.25rem;
+      border-bottom: 1px solid var(--pink);
+    }
+
+    .site-title {
+      margin: 0;
+      font-size: 2.25rem;
+      line-height: 1.1;
+    }
+
+    .site-title a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .site-title a:hover { color: var(--rose-dark); }
+
+    .logo {
+      font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+      font-size: 0.65em;
+      vertical-align: 0.15em;
+      margin-right: 0.15em;
+    }
+
+    .subtitle {
+      margin: 0.4rem 0 0;
+      color: var(--muted);
+    }
+
+    /* Detail page */
+    .detail {
+      max-width: 44rem;
+      margin: 0 auto;
+      padding: 1.5rem 0 2.5rem;
+    }
+
+    .back {
+      margin: 0 0 1rem;
+      font-size: 0.95rem;
+    }
+
+    .hero {
+      background: var(--lemon);
+      border-radius: 3px;
+      padding: 1.25rem;
+    }
+
+    .hero-card {
+      background: var(--cream);
+      border-radius: 3px;
+      padding: 2rem 1.5rem;
+      text-align: center;
+    }
+
+    .detail-title {
+      margin: 0 0 0.5rem;
+      font-size: 2rem;
+    }
+
+    .hero-card .lede {
+      margin: 0 auto;
+      max-width: 30rem;
+    }
+
+    .hero-card .brand {
+      margin: 1rem 0 0;
+      font-size: 0.8rem;
+      color: var(--rose-dark);
+    }
+
+    .meta {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .download {
+      margin: 1.25rem 0 0;
+    }
+
+    .download a {
+      display: inline-block;
+      background: var(--espresso);
+      color: var(--cream);
+      font-weight: 600;
+      text-decoration: none;
+      padding: 0.6rem 1.1rem;
+      border-radius: 3px;
+    }
+
+    .download a:hover { background: var(--rose-dark); }
+
+    .download .meta { margin: 0.5rem 0 0; }
+
+    .detail-section {
+      margin-top: 1.75rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--line);
+    }
+
+    .section-heading {
+      margin: 0 0 0.5rem;
+      font-size: 1.25rem;
+      color: var(--rose-dark);
+    }
+
+    .detail-section h3 {
+      margin: 1.1rem 0 0.3rem;
+      font-size: 1.05rem;
+    }
+
+    .detail-section p { margin: 0 0 0.6rem; }
+
+    .steps,
+    .plain {
+      margin: 0 0 0.6rem;
+      padding-left: 1.3rem;
+    }
+
+    .steps li,
+    .plain li { margin-bottom: 0.35rem; }
+
+    .choices {
+      list-style: none;
+      margin: 0.5rem 0 0.8rem;
+      padding: 0;
+    }
+
+    .choices li {
+      border-left: 3px solid var(--pink);
+      padding: 0.15rem 0 0.15rem 0.8rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .choices strong { display: block; }
+
+    code {
+      font-size: 0.9em;
+      background: #f6ebe3;
+      padding: 0.05em 0.3em;
+      border-radius: 3px;
+    }
+
+    /* Footer */
+    .site-footer {
+      border-top: 1px solid var(--pink);
+      padding: 1.25rem 0 2rem;
+      text-align: center;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .site-footer p {
+      margin: 0.25rem auto;
+      max-width: 34rem;
+    }
+
+    @media (min-width: 760px) {
+      .site-header { padding: 2.5rem 0 1.5rem; }
+      .site-title { font-size: 2.6rem; }
+      .detail { padding-top: 2rem; }
+      .detail-title { font-size: 2.4rem; }
+      .hero { padding: 2rem; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <div class="page">
+    <header class="site-header">
+      <p class="site-title">
+        <a href="https://lemondropmods.github.io/">
+          <span class="logo" aria-hidden="true">🍋</span>
+          lemondrop mods
+        </a>
+      </p>
+      <p class="subtitle">mods &amp; utilities for the sims 4</p>
+    </header>
+
+    <main id="main" class="detail">
+      <p class="back"><a href="https://lemondropmods.github.io/">&larr; All creations</a></p>
+
+      <div class="hero">
+        <div class="hero-card">
+          <h1 class="detail-title">Secret Parentage</h1>
+          <p class="lede">A child born from an affair grows up believing their parent's spouse is their parent. The truth comes out when they become a teen.</p>
+          <p class="brand">lemondrop mods</p>
+        </div>
+      </div>
+
+      <div class="download">
+        <a href="https://github.com/lemondropmods/sims4-secret-parentage/releases/latest/download/SecretParentage.ts4script">Download</a>
+        <p class="meta">If your browser warns you, click Keep.</p>
+        <p class="meta">Gameplay mod &middot; Script mod &middot; Base game only &middot; <a href="https://github.com/lemondropmods/sims4-secret-parentage/releases">All versions</a></p>
+      </div>
+
+      <section class="detail-section" aria-labelledby="about">
+        <h2 id="about" class="section-heading">What it does</h2>
+        <p>Sometimes a baby isn't quite who the family tree says they are. With this mod, when a Sim has a baby with someone who isn't their spouse, you get to decide whether that stays a secret.</p>
+        <p>If you keep it quiet, the spouse takes the real parent's place in the family tree, and the child grows up none the wiser. Then, when they turn into a teen, the secret comes out.</p>
+        <p>I made it for a Cottagecore legacy challenge, but it works in any save. You don't need Royalty &amp; Legacy.</p>
+      </section>
+
+      <section class="detail-section" aria-labelledby="how">
+        <h2 id="how" class="section-heading">How it plays out</h2>
+
+        <h3>1. A baby is born</h3>
+        <p>When a baby arrives in your active household, the mod checks whether either parent is married to someone who isn't the baby's other parent. It works the same no matter the parents' genders.</p>
+
+        <h3>2. You choose</h3>
+        <p>A pop-up asks what the family does next. Twins and triplets share one pop-up.</p>
+        <ul class="choices">
+          <li><strong>Keep it secret</strong> The spouse is listed as the parent and has no idea.</li>
+          <li><strong>Keep it secret, the spouse knows</strong> The spouse is listed as the parent, and it weighs on them. They get a sad moodlet, and their relationship takes a hit right away.</li>
+          <li><strong>Tell the truth</strong> The family tree stays as it is.</li>
+        </ul>
+
+        <h3>3. The teen finds out</h3>
+        <p>On their teen birthday, the real parent goes back into the family tree and a notification tells you what happened. The teen doesn't take it well:</p>
+        <ul class="plain">
+          <li>They're angry for about three Sim days.</li>
+          <li>Their friendship with the parent who had the affair drops a lot.</li>
+          <li>Their friendship with the real parent drops a little.</li>
+          <li>If the spouse knew all along, the teen is upset with them too.</li>
+          <li>If the spouse didn't know, it could go either way: there's a 60% chance they grow closer and a 40% chance they drift apart.</li>
+        </ul>
+        <p>If the spouse never knew, this is when they find out. They get angry, and their romance and friendship with their partner take a hit.</p>
+      </section>
+
+      <section class="detail-section" aria-labelledby="extras">
+        <h2 id="extras" class="section-heading">Small things it takes care of</h2>
+        <ul class="plain">
+          <li>Each save slot keeps its own secrets, so your saves never mix.</li>
+          <li>Secrets about Sims who no longer exist are cleaned up when you load.</li>
+          <li>If a reveal happens and you quit without saving, the secret is still there when you load again.</li>
+          <li>The teen stays angry after you save and reload.</li>
+          <li>It fixes an EA family tree bug where stepchildren show up as "son-in-law" or "daughter-in-law."</li>
+        </ul>
+      </section>
+
+      <section class="detail-section" aria-labelledby="install">
+        <h2 id="install" class="section-heading">Installation</h2>
+        <ol class="steps">
+          <li>Download <code>SecretParentage.ts4script</code>.</li>
+          <li>Put it in <code>Documents/Electronic Arts/The Sims 4/Mods/</code>. It can be in a subfolder, but no more than one folder deep.</li>
+          <li>In Game Options, under Other, turn on <strong>Custom Content and Mods</strong> and <strong>Script Mods Allowed</strong>.</li>
+          <li>Restart the game.</li>
+        </ol>
+        <p><strong>Requirements:</strong> base game only.</p>
+      </section>
+
+      <section class="detail-section" aria-labelledby="limits">
+        <h2 id="limits" class="section-heading">Known limitations</h2>
+        <ul class="plain">
+          <li>The teen's anger uses a stand-in moodlet called "Bitter Memory," and its description mentions a place. A custom moodlet is planned.</li>
+          <li>After a reload, the anger moodlet starts again at a full 12 hours instead of picking up where it left off.</li>
+          <li>Only babies born into your active household are checked.</li>
+          <li>The real parent sees the secret child in their family tree as a friend. This isn't on purpose, but it doesn't cause any problems.</li>
+        </ul>
+      </section>
+
+      <section class="detail-section" aria-labelledby="source">
+        <h2 id="source" class="section-heading">Source</h2>
+        <p>The code is on <a href="https://github.com/lemondropmods/sims4-secret-parentage">GitHub</a>.</p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>
+        <a href="https://github.com/lemondropmods">lemondrop mods on GitHub</a>
+      </p>
+      <p>
+        The Sims 4 is a trademark of Electronic Arts Inc.
+        This mod is not created by, affiliated with, or endorsed by Electronic Arts or Maxis.
+      </p>
+    </footer>
+  </div>
+</body>
+</html>
