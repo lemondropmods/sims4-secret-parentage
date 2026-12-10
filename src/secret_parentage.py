@@ -164,3 +164,41 @@ def secrets_command(_connection=None):
         output("No secrets stored.")
     for child_id, entry in secrets.items():
         output("Child {}: real {}, fake {}".format(child_id, entry["real"], entry["fake"]))
+
+from sims.aging.aging_mixin import AgingMixin
+from sims.sim_info_types import Age
+
+def show_notification(sim_info, title, message):
+    try:
+        from sims4.localization import LocalizationHelperTuning
+        from ui.ui_dialog_notification import UiDialogNotification
+        dialog = UiDialogNotification.TunableFactory().default(
+            sim_info,
+            title=lambda **_: LocalizationHelperTuning.get_raw_text(title),
+            text=lambda **_: LocalizationHelperTuning.get_raw_text(message),
+        )
+        dialog.show_dialog()
+    except Exception:
+        pass
+
+_original_change_age = AgingMixin.change_age
+
+def _patched_change_age(self, *args, **kwargs):
+    result = _original_change_age(self, *args, **kwargs)
+    try:
+        if self.age == Age.TEEN and str(self.sim_id) in load_secrets():
+            entry = load_secrets()[str(self.sim_id)]
+            fake = services.sim_info_manager().get(entry["fake"])
+            real = reveal_parent(self)
+            if real is not None:
+                fake_name = fake.first_name if fake is not None else "your parent"
+                show_notification(
+                    self,
+                    "A Family Secret",
+                    "{} found an old letter... {} isn't their biological parent. Their real parent is {}.".format(self.first_name, fake_name, real.first_name),
+                )
+    except Exception:
+        pass
+    return result
+
+AgingMixin.change_age = _patched_change_age
