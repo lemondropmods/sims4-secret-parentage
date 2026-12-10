@@ -101,11 +101,11 @@ def save_secrets(secrets):
     with open(DATA_PATH, "w") as f:
         json.dump(secrets, f, indent=2)
 
-def hide_parent(child, real_parent, fake_parent):
+def hide_parent(child, real_parent, fake_parent, knew=False):
     if not swap_parent(child, real_parent, fake_parent):
         return False
     secrets = load_secrets()
-    secrets[str(child.sim_id)] = {"real": real_parent.sim_id, "fake": fake_parent.sim_id}
+    secrets[str(child.sim_id)] = {"real": real_parent.sim_id, "fake": fake_parent.sim_id, "knew": bool(knew)}
     save_secrets(secrets)
     return True
 
@@ -125,7 +125,7 @@ def reveal_parent(child):
     return real_parent
 
 @sims4.commands.Command('secret.hide', command_type=sims4.commands.CommandType.Live)
-def hide_command(child_id: int, real_id: int, fake_id: int, _connection=None):
+def hide_command(child_id: int, real_id: int, fake_id: int, knew: int = 0, _connection=None):
     output = sims4.commands.CheatOutput(_connection)
     try:
         manager = services.sim_info_manager()
@@ -133,7 +133,7 @@ def hide_command(child_id: int, real_id: int, fake_id: int, _connection=None):
         if child is None or real is None or fake is None:
             output("Sim not found.")
             return
-        if hide_parent(child, real, fake):
+        if hide_parent(child, real, fake, knew == 1):
             output("Secret kept: {} now believes {} is their parent.".format(child.first_name, fake.first_name))
         else:
             output("{} is not a parent of {}.".format(real.first_name, child.first_name))
@@ -198,6 +198,7 @@ def _patched_change_age(self, *args, **kwargs):
                     "{} found an old letter... {} isn't their biological parent. Their real parent is {}.".format(self.first_name, fake_name, real.first_name),
                 )
                 start_anger(self)
+                apply_reactions(self, real, fake, entry.get("knew", False))
     except Exception:
         pass
     return result
@@ -275,5 +276,42 @@ def anger_command(sim_id: int, _connection=None):
             return
         start_anger(sim_info)
         output("{} is angry for the next 3 days.".format(sim_info.first_name))
+    except Exception as e:
+        output("Error: {}".format(e))
+
+
+def change_friendship(sim_info, target, amount):
+    from relationships.relationship_track import RelationshipTrack
+    sim_info.relationship_tracker.add_relationship_score(target.sim_id, amount, RelationshipTrack.FRIENDSHIP_TRACK)
+
+def find_affair_parent(child, real, fake=None):
+    manager = services.sim_info_manager()
+    skip = {real.sim_id}
+    if fake is not None:
+        skip.add(fake.sim_id)
+    for parent_id in child.genealogy.get_parent_sim_ids():
+        if parent_id not in skip:
+            return manager.get(parent_id)
+    return None
+
+def apply_reactions(child, real, fake, knew):
+    affair = find_affair_parent(child, real, fake)
+    if affair is not None:
+        change_friendship(child, affair, -40)
+    if fake is not None:
+        change_friendship(child, fake, -20 if knew else 10)
+    change_friendship(child, real, -10)
+
+@sims4.commands.Command('secret.react', command_type=sims4.commands.CommandType.Live)
+def react_command(child_id: int, real_id: int, fake_id: int, knew: int = 0, _connection=None):
+    output = sims4.commands.CheatOutput(_connection)
+    try:
+        manager = services.sim_info_manager()
+        child, real, fake = manager.get(child_id), manager.get(real_id), manager.get(fake_id)
+        if child is None or real is None or fake is None:
+            output("Sim not found.")
+            return
+        apply_reactions(child, real, fake, knew == 1)
+        output("Reactions applied to {}.".format(child.first_name))
     except Exception as e:
         output("Error: {}".format(e))
