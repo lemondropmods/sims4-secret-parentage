@@ -9,6 +9,7 @@
   <meta property="og:title" content="Secret Parentage | lemondrop mods">
   <meta property="og:description" content="A child born from an affair grows up believing their parent's spouse is their parent. The truth comes out when they become a teen.">
   <meta property="og:type" content="website">
+  <meta property="og:image" content="https://lemondropmods.github.io/sims4-secret-parentage/secret_parentage_thumb.png">
   <link rel="icon" href="https://lemondropmods.github.io/assets/favicon.svg" type="image/svg+xml">
   <style>
     /* Tokens and fonts from the main site's style.css (lemondropmods.github.io) */
@@ -133,34 +134,20 @@
       font-size: 0.95rem;
     }
 
-    .hero {
-      background: var(--lemon);
+    .thumb {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
       border-radius: 3px;
-      padding: 1.25rem;
-    }
-
-    .hero-card {
-      background: var(--cream);
-      border-radius: 3px;
-      padding: 2rem 1.5rem;
-      text-align: center;
     }
 
     .detail-title {
-      margin: 0 0 0.5rem;
+      margin: 1rem 0 0.25rem;
       font-size: 2rem;
     }
 
-    .hero-card .lede {
-      margin: 0 auto;
-      max-width: 30rem;
-    }
-
-    .hero-card .brand {
-      margin: 1rem 0 0;
-      font-size: 0.8rem;
-      color: var(--rose-dark);
-    }
+    .lede { margin: 0; }
 
     .meta {
       font-size: 0.8rem;
@@ -253,7 +240,6 @@
       .site-title { font-size: 2.6rem; }
       .detail { padding-top: 2rem; }
       .detail-title { font-size: 2.4rem; }
-      .hero { padding: 2rem; }
     }
   </style>
 </head>
@@ -274,13 +260,9 @@
     <main id="main" class="detail">
       <p class="back"><a href="https://lemondropmods.github.io/">&larr; All creations</a></p>
 
-      <div class="hero">
-        <div class="hero-card">
-          <h1 class="detail-title">Secret Parentage</h1>
-          <p class="lede">A child born from an affair grows up believing their parent's spouse is their parent. The truth comes out when they become a teen.</p>
-          <p class="brand">lemondrop mods</p>
-        </div>
-      </div>
+      <img class="thumb" src="secret_parentage_thumb.png" width="1280" height="720" alt="Secret Parentage thumbnail: a teen Sim crying with a hand over their face, beside a couple arguing.">
+      <h1 class="detail-title">Secret Parentage</h1>
+      <p class="lede">A child born from an affair grows up believing their parent's spouse is their parent. The truth comes out when they become a teen.</p>
 
       <div class="download">
         <a href="https://github.com/lemondropmods/sims4-secret-parentage/releases/latest/download/SecretParentage.ts4script">Download</a>
