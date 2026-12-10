@@ -387,8 +387,40 @@ def apply_reactions(child, real, fake, knew):
     if affair is not None:
         change_friendship(child, affair, -40)
     if fake is not None:
-        change_friendship(child, fake, -20 if knew else 10)
+        if knew:
+            change_friendship(child, fake, -20)
+        else:
+            import random
+            if random.random() < BOND_CHANCE:
+                change_friendship(child, fake, 25)
+                change_friendship(fake, child, 25)
+                show_notification(
+                    child,
+                    "Lied To Together",
+                    "{} and {} were both kept in the dark. Somehow, it brought them closer.".format(child.first_name, fake.first_name),
+                )
+            else:
+                change_friendship(child, fake, -25)
+                change_friendship(fake, child, -25)
+                show_notification(
+                    child,
+                    "Drifting Apart",
+                    "{} can't look at {} the same way anymore, and {} feels it too.".format(fake.first_name, child.first_name, child.first_name),
+                )
     change_friendship(child, real, -10)
+    if fake is not None and affair is not None:
+        if knew:
+            give_buff_by_id(fake, SPOUSE_SAD_BUFF_ID)
+        else:
+            give_buff_by_id(fake, ANGER_BUFF_ID)
+            change_romance(fake, affair, -40)
+            change_friendship(fake, affair, -30)
+            change_friendship(fake, real, -30)
+            show_notification(
+                fake,
+                "Another Heart Breaks",
+                "{} just learned the truth too. {} isn't theirs, and {} kept it from them all these years.".format(fake.first_name, child.first_name, affair.first_name),
+            )
 
 @sims4.commands.Command('secret.react', command_type=sims4.commands.CommandType.Live)
 def react_command(child_id: int, real_id: int, fake_id: int, knew: int = 0, _connection=None):
@@ -475,6 +507,8 @@ def ask_birth_choice(baby, real, fake):
             if choice == CHOICE_SECRET or choice == CHOICE_SECRET_KNEW:
                 for b in group["babies"]:
                     hide_parent(b, real, fake, choice == CHOICE_SECRET_KNEW)
+                if choice == CHOICE_SECRET_KNEW:
+                    birth_knew_drama(group["babies"][0], real, fake)
         except Exception:
             pass
 
@@ -529,3 +563,20 @@ def calm_command(sim_id: int, _connection=None):
         output("{} has calmed down.".format(sim_info.first_name))
     except Exception as e:
         output("Error: {}".format(e))
+
+
+SPOUSE_SAD_BUFF_ID = 306139
+
+def change_romance(sim_info, target, amount):
+    from relationships.relationship_track import RelationshipTrack
+    sim_info.relationship_tracker.add_relationship_score(target.sim_id, amount, RelationshipTrack.ROMANCE_TRACK)
+
+def birth_knew_drama(baby, real, fake):
+    affair = find_affair_parent(baby, real, fake)
+    give_buff_by_id(fake, SPOUSE_SAD_BUFF_ID)
+    if affair is not None:
+        change_romance(fake, affair, -30)
+        change_friendship(fake, affair, -20)
+    change_friendship(fake, real, -30)
+
+BOND_CHANCE = 0.6
