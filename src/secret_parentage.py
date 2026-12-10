@@ -67,6 +67,7 @@ def swap_parent(child, old_parent, new_parent):
     if other_parent is not None:
         genealogy.set_parent_relation(other_slot, other_parent)
     tree.set_genealogy_bits([child, old_parent, new_parent], validate_current_bits=True)
+    fix_step_label(old_parent, child)
     return True
 
 @sims4.commands.Command('secret.swapparent', command_type=sims4.commands.CommandType.Live)
@@ -580,3 +581,93 @@ def birth_knew_drama(baby, real, fake):
     change_friendship(fake, real, -30)
 
 BOND_CHANCE = 0.6
+
+@sims4.commands.Command('secret.relbits', command_type=sims4.commands.CommandType.Live)
+def relbits_command(sim_a: int, sim_b: int, _connection=None):
+    output = sims4.commands.CheatOutput(_connection)
+    try:
+        tree = services.family_tree_service()
+        output("Family bit A->B: {}".format(tree.get_family_relationship_bit(sim_a, sim_b)))
+        output("Family bit B->A: {}".format(tree.get_family_relationship_bit(sim_b, sim_a)))
+        sim_info = services.sim_info_manager().get(sim_a)
+        bits = sim_info.relationship_tracker.get_all_bits(sim_b)
+        output("All bits A->B: {}".format(", ".join(b.__name__ for b in bits)))
+    except Exception as e:
+        output("Error: {}".format(e))
+
+@sims4.commands.Command('secret.findbit', command_type=sims4.commands.CommandType.Live)
+def find_bit(keyword=None, _connection=None):
+    output = sims4.commands.CheatOutput(_connection)
+    try:
+        from sims4.resources import Types
+        manager = services.get_instance_manager(Types.RELATIONSHIP_BIT)
+        matches = sorted("{}: {}".format(b.__name__, b.guid64) for b in manager.types.values() if keyword.lower() in b.__name__.lower())
+        out_path = os.path.join(MODS_DIR, "SecretParentage_search.txt")
+        with open(out_path, "w") as f:
+            f.write("\n".join(matches))
+        output("{} matches saved to SecretParentage_search.txt".format(len(matches)))
+    except Exception as e:
+        output("Error: {}".format(e))
+
+
+STEPCHILD_BIT_ID = 468544
+
+def fix_step_label(old_parent, child):
+    try:
+        from sims4.resources import Types
+        tree = services.family_tree_service()
+        spouses = tree.get_spouses_of_sim(old_parent.sim_id)
+        parents = set(child.genealogy.get_parent_sim_ids())
+        if not (spouses & parents):
+            return False
+        tracker = old_parent.relationship_tracker
+        for bit in list(tracker.get_all_bits(child.sim_id)):
+            if "ChildInLaw" in bit.__name__:
+                tracker.remove_relationship_bit(child.sim_id, bit)
+        step_bit = services.get_instance_manager(Types.RELATIONSHIP_BIT).get(STEPCHILD_BIT_ID)
+        if step_bit is not None:
+            tracker.add_relationship_bit(child.sim_id, step_bit)
+        return True
+    except Exception:
+        return False
+
+@sims4.commands.Command('secret.fixlabel', command_type=sims4.commands.CommandType.Live)
+def fixlabel_command(old_parent_id: int, child_id: int, _connection=None):
+    output = sims4.commands.CheatOutput(_connection)
+    manager = services.sim_info_manager()
+    old_parent, child = manager.get(old_parent_id), manager.get(child_id)
+    if old_parent is None or child is None:
+        output("Sim not found.")
+        return
+    output("Fixed." if fix_step_label(old_parent, child) else "Nothing to fix.")
+
+from family_tree.family_tree_service import FamilyTreeService
+
+_original_get_family_bit = FamilyTreeService.get_family_relationship_bit
+
+def _patched_get_family_bit(self, source_sim_id, target_sim_id, *args, **kwargs):
+    result = _original_get_family_bit(self, source_sim_id, target_sim_id, *args, **kwargs)
+    try:
+        if result is None or "ChildInLaw" not in result.__name__:
+            return result
+        manager = services.sim_info_manager()
+        source = manager.get(source_sim_id)
+        target = manager.get(target_sim_id)
+        if source is None or target is None:
+            return result
+        source_children = set(source.genealogy.get_children_sim_ids_gen())
+        target_spouses = self.get_spouses_of_sim(target_sim_id)
+        if source_children & target_spouses:
+            return result
+        source_spouses = self.get_spouses_of_sim(source_sim_id)
+        target_parents = set(target.genealogy.get_parent_sim_ids())
+        if source_spouses & target_parents:
+            from sims4.resources import Types
+            step_bit = services.get_instance_manager(Types.RELATIONSHIP_BIT).get(STEPCHILD_BIT_ID)
+            if step_bit is not None:
+                return step_bit
+    except Exception:
+        pass
+    return result
+
+FamilyTreeService.get_family_relationship_bit = _patched_get_family_bit
