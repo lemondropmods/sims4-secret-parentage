@@ -135,6 +135,13 @@ def cleanup_secrets():
         if manager.get(int(child_id)) is None:
             del secrets[child_id]
             removed += 1
+    for child_id, entry in list(secrets.items()):
+        if entry.get("revealed"):
+            child = manager.get(int(child_id))
+            if child is not None and entry["fake"] in list(child.genealogy.get_parent_sim_ids()):
+                entry["revealed"] = False
+            else:
+                del secrets[child_id]
     save_secrets(secrets)
     return moved, removed
 
@@ -149,7 +156,7 @@ def hide_parent(child, real_parent, fake_parent, knew=False):
 def reveal_parent(child):
     secrets = load_secrets()
     entry = secrets.get(str(child.sim_id))
-    if entry is None:
+    if entry is None or entry.get("revealed"):
         return None
     manager = services.sim_info_manager()
     real_parent = manager.get(entry["real"])
@@ -157,7 +164,7 @@ def reveal_parent(child):
     if real_parent is None or fake_parent is None:
         return None
     swap_parent(child, fake_parent, real_parent)
-    del secrets[str(child.sim_id)]
+    entry["revealed"] = True
     save_secrets(secrets)
     return real_parent
 
@@ -200,7 +207,7 @@ def secrets_command(_connection=None):
     if not secrets:
         output("No secrets stored.")
     for child_id, entry in secrets.items():
-        output("Child {}: real {}, fake {}".format(child_id, entry["real"], entry["fake"]))
+        output("Child {}: real {}, fake {}, knew {}, revealed {}".format(child_id, entry["real"], entry["fake"], entry.get("knew", False), entry.get("revealed", False)))
 
 from sims.aging.aging_mixin import AgingMixin
 from sims.sim_info_types import Age
@@ -223,8 +230,8 @@ _original_change_age = AgingMixin.change_age
 def _patched_change_age(self, *args, **kwargs):
     result = _original_change_age(self, *args, **kwargs)
     try:
-        if self.age == Age.TEEN and str(self.sim_id) in load_secrets():
-            entry = load_secrets()[str(self.sim_id)]
+        entry = load_secrets().get(str(self.sim_id))
+        if self.age == Age.TEEN and entry is not None and not entry.get("revealed"):
             fake = services.sim_info_manager().get(entry["fake"])
             real = reveal_parent(self)
             if real is not None:
@@ -287,21 +294,65 @@ def give_buff_by_id(sim_info, buff_id):
     if buff_type is not None:
         sim_info.add_buff_from_op(buff_type)
 
-def start_anger(sim_info):
+def get_anger_path():
+    return get_data_path().replace(".json", "_anger.json")
+
+def _now_ticks():
+    return services.time_service().sim_now.absolute_ticks()
+
+def _run_anger_alarm(sim_info, end_ticks, first_delay_ticks=None):
     import alarms
-    from date_and_time import create_time_span
-    give_buff_by_id(sim_info, ANGER_BUFF_ID)
-    state = {"left": ANGER_REFRESHES}
+    from date_and_time import create_time_span, TimeSpan
+    old = _anger_alarms.pop(sim_info.sim_id, None)
+    if old is not None:
+        alarms.cancel_alarm(old)
+    if first_delay_ticks is None:
+        give_buff_by_id(sim_info, ANGER_BUFF_ID)
+        first_delay = create_time_span(hours=12)
+    else:
+        first_delay = TimeSpan(max(1, first_delay_ticks))
 
     def _tick(handle):
-        give_buff_by_id(sim_info, ANGER_BUFF_ID)
-        state["left"] -= 1
-        if state["left"] <= 0:
+        if _now_ticks() >= end_ticks:
             alarms.cancel_alarm(handle)
             _anger_alarms.pop(sim_info.sim_id, None)
+            anger = _read_json(get_anger_path())
+            anger.pop(str(sim_info.sim_id), None)
+            _write_json(get_anger_path(), anger)
+            return
+        give_buff_by_id(sim_info, ANGER_BUFF_ID)
 
-    handle = alarms.add_alarm(sim_info, create_time_span(hours=12), _tick, repeating=True)
+    handle = alarms.add_alarm(sim_info, first_delay, _tick, repeating=True, repeating_time_span=create_time_span(hours=12))
     _anger_alarms[sim_info.sim_id] = handle
+
+def start_anger(sim_info):
+    from date_and_time import create_time_span
+    now = _now_ticks()
+    end = now + create_time_span(days=3).in_ticks()
+    anger = _read_json(get_anger_path())
+    anger[str(sim_info.sim_id)] = {"start": now, "end": end}
+    _write_json(get_anger_path(), anger)
+    _run_anger_alarm(sim_info, end)
+
+def resume_anger():
+    manager = services.sim_info_manager()
+    anger = _read_json(get_anger_path())
+    now = _now_ticks()
+    for sim_id, entry in list(anger.items()):
+        sim_info = manager.get(int(sim_id))
+        if sim_info is None or now < entry["start"] or now >= entry["end"]:
+            del anger[sim_id]
+            continue
+        from date_and_time import create_time_span
+        period = create_time_span(hours=12).in_ticks()
+        elapsed = now - entry["start"]
+        next_refresh = entry["start"] + ((elapsed // period) + 1) * period
+        from sims4.resources import Types
+        buff_type = services.get_instance_manager(Types.BUFF).get(ANGER_BUFF_ID)
+        if buff_type is not None and not sim_info.has_buff(buff_type):
+            sim_info.add_buff_from_op(buff_type)
+        _run_anger_alarm(sim_info, entry["end"], next_refresh - now)
+    _write_json(get_anger_path(), anger)
 
 @sims4.commands.Command('secret.anger', command_type=sims4.commands.CommandType.Live)
 def anger_command(sim_id: int, _connection=None):
@@ -449,8 +500,32 @@ def _patched_loading_finished(self, *args, **kwargs):
     result = _original_loading_finished(self, *args, **kwargs)
     try:
         cleanup_secrets()
+        resume_anger()
     except Exception:
         pass
     return result
 
 Zone.on_loading_screen_animation_finished = _patched_loading_finished
+
+@sims4.commands.Command('secret.calm', command_type=sims4.commands.CommandType.Live)
+def calm_command(sim_id: int, _connection=None):
+    output = sims4.commands.CheatOutput(_connection)
+    try:
+        import alarms
+        from sims4.resources import Types
+        sim_info = services.sim_info_manager().get(sim_id)
+        if sim_info is None:
+            output("Sim not found.")
+            return
+        handle = _anger_alarms.pop(sim_info.sim_id, None)
+        if handle is not None:
+            alarms.cancel_alarm(handle)
+        anger = _read_json(get_anger_path())
+        anger.pop(str(sim_info.sim_id), None)
+        _write_json(get_anger_path(), anger)
+        buff_type = services.get_instance_manager(Types.BUFF).get(ANGER_BUFF_ID)
+        if buff_type is not None:
+            sim_info.remove_buff_by_type(buff_type)
+        output("{} has calmed down.".format(sim_info.first_name))
+    except Exception as e:
+        output("Error: {}".format(e))
