@@ -315,3 +315,40 @@ def react_command(child_id: int, real_id: int, fake_id: int, knew: int = 0, _con
         output("Reactions applied to {}.".format(child.first_name))
     except Exception as e:
         output("Error: {}".format(e))
+
+from sims.pregnancy.pregnancy_tracker import PregnancyTracker
+
+def detect_affair(parent_a, parent_b):
+    if parent_b is None:
+        return None
+    tree = services.family_tree_service()
+    manager = services.sim_info_manager()
+    for parent, other in ((parent_a, parent_b), (parent_b, parent_a)):
+        for spouse_id in tree.get_spouses_of_sim(parent.sim_id):
+            if spouse_id != other.sim_id:
+                spouse = manager.get(spouse_id)
+                if spouse is not None:
+                    return other, spouse
+    return None
+
+_original_initialize_sim_info = PregnancyTracker.initialize_sim_info
+
+def _patched_initialize_sim_info(sim_info, parent_a, parent_b, *args, **kwargs):
+    _original_initialize_sim_info(sim_info, parent_a, parent_b, *args, **kwargs)
+    try:
+        if sim_info.household is not services.active_household():
+            return
+        found = detect_affair(parent_a, parent_b)
+        if found is None:
+            return
+        real, fake = found
+        if hide_parent(sim_info, real, fake, False):
+            show_notification(
+                sim_info,
+                "A Secret Is Born",
+                "{} will grow up believing {} is their parent. Only a few know the truth: {} is the real one.".format(sim_info.first_name, fake.first_name, real.first_name),
+            )
+    except Exception:
+        pass
+
+PregnancyTracker.initialize_sim_info = staticmethod(_patched_initialize_sim_info)
