@@ -1,0 +1,4 @@
+*.pyc
+*.ts4script
+__pycache__/
+.DS_Store
