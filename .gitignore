@@ -2,3 +2,7 @@
 *.ts4script
 __pycache__/
 .DS_Store
+
+# Mod data files (saved in the Mods folder, never commit)
+SecretParentage_*.json
+*_anger.json
